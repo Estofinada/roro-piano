@@ -28,8 +28,8 @@ footer h2{margin:0;font-size:28px}footer small{color:var(--soft)}
 #name{font-size:28px}p{margin:0;color:var(--soft)}
 [data-h].on{background:var(--r)}#listen{background:var(--l);color:var(--bg)}
 #go{background:var(--sun);color:var(--bg);font:30px "Lilita One",sans-serif;padding:14px 44px}
-#cells{display:flex;gap:5px;padding-top:4px}
-#cells button{display:block;flex:1;min-width:0;padding:0;height:56px;border-radius:10px;font-size:11px;position:relative;overflow:hidden}
+#cells{display:flex;gap:8px;padding:5px;overflow-x:auto;flex:none}
+#cells button{display:block;flex:1 0 72px;padding:0;height:56px;border-radius:10px;font-size:11px;position:relative;overflow:hidden}
 #cells svg{position:absolute;left:0;top:14px;width:100%;height:38px;fill:currentColor;stroke:none}#cells span{position:absolute;left:5px;top:0}
 #cells .loop{outline:4px solid var(--sun)}#cells .err{background:#a3204a}#cells .now{background:#8a3a9c}
 canvas{flex:1;min-height:0;width:100%;touch-action:none}
@@ -40,7 +40,7 @@ canvas{flex:1;min-height:0;width:100%;touch-action:none}
 </style>
 </head>
 <body>
-<main id="home"></main><input id="file" type="file" accept=".mid,.midi" hidden>
+<button id="piano" class="small" style="position:fixed;top:2px;left:50%;translate:-50% 0;z-index:5;padding:3px 10px;font-size:12px">Piano…</button><main id="home"></main><input id="file" type="file" accept=".mid,.midi" hidden>
 <section id="play">
 <div class="bar"><button id="back" data-i="back" class="small">Niveaux</button><b id="name"></b><span class="sp"></span>
 <button id="metro" data-i="metro" class="small on">Métronome</button><button id="wait" data-i="wait" class="small on">Attendre</button><button id="snd" data-i="note" class="small on">Son</button></div>
@@ -121,11 +121,11 @@ function setHand(h){hand=h;document.querySelectorAll('[data-h]').forEach(b=>b.cl
  $('msg').textContent='Place tes doigts ('+(h==='B'?tip('R')+', '+tip('L'):tip(h))+'). 1 = pouce, 5 = petit doigt.'}
 const from=()=>loop?loop[0]*T:0,to=()=>loop?(loop[1]+1)*T:bars*T;
 const mine=n=>!demo&&(hand==='B'||n.h===hand);
-function reset(){t=from()-T;beat=null;missed=0;errors=0;running=false;demo=false;full=!loop;sparks=[];hits=[];combo=0;word={a:0};$('end').hidden=true;notes.forEach(n=>{n.hit=n.short=false;n.wait=0;n.done=n.b<from()||n.b>=to()});cells();$('go').dataset.x=label('play','C’EST PARTI')}
-function cells(){const c=$('cells');c.innerHTML='';for(let i=0;i<bars;i++){const b=document.createElement('button');b.innerHTML=`<span>${i+1}</span><svg viewBox="0 0 ${T*10} 40" preserveAspectRatio="none">${notes.filter(n=>(hand==='B'||n.h===hand)&&n.b>=i*T&&n.b<i*T+T).map(n=>`<rect x="${(n.b-i*T)*10+.5}" y="${36-36*(n.m-lo)/(hi-lo)}" width="${n.d*10-1}" height="4" fill="var(--${n.h==='R'?'r':'l'})"/>`).join('')}</svg>`;
+function reset(){t=from()-T;beat=null;missed=0;errors=0;running=false;demo=false;full=!loop;sparks=[];hits=[];shown=-1;combo=0;word={a:0};$('end').hidden=true;notes.forEach(n=>{n.hit=n.short=false;n.wait=0;n.done=n.b<from()||n.b>=to()});cells();$('go').dataset.x=label('play','C’EST PARTI')}
+function cells(){const c=$('cells'),sx=c.scrollLeft;c.innerHTML='';for(let i=0;i<bars;i++){const b=document.createElement('button');b.innerHTML=`<span>${i+1}</span><svg viewBox="0 0 ${T*10} 40" preserveAspectRatio="none">${notes.filter(n=>(hand==='B'||n.h===hand)&&n.b>=i*T&&n.b<i*T+T).map(n=>`<rect x="${(n.b-i*T)*10+.5}" y="${36-36*(n.m-lo)/(hi-lo)}" width="${n.d*10-1}" height="4" fill="var(--${n.h==='R'?'r':'l'})"/>`).join('')}</svg>`;
  b.className=(loop&&i>=loop[0]&&i<=loop[1]?'loop ':'')+(errs[i]?'err':'');
  b.onclick=()=>{if(pick===null&&loop){loop=null}else if(pick===null){pick=i;loop=[i,i]}else{loop=[Math.min(pick,i),Math.max(pick,i)];pick=null}reset();
-  $('msg').textContent=loop?(pick===null?'Boucle prête. Touche une mesure pour l’enlever.':'Touche la dernière mesure de la boucle, ou Commencer.'):'Morceau entier.'};c.append(b)}}
+  $('msg').textContent=loop?(pick===null?'Boucle prête. Touche une mesure pour l’enlever.':'Touche la dernière mesure de la boucle, ou Commencer.'):'Morceau entier.'};c.append(b)}c.scrollLeft=sx}
 const bufs={},PN=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 function load(m){if(m in bufs)return;bufs[m]=null;fetch(`https://raw.githubusercontent.com/gleitz/midi-js-soundfonts/gh-pages/FluidR3_GM/acoustic_grand_piano-mp3/${PN[m%12]}${Math.floor(m/12)-1}.mp3`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>ac.decodeAudioData(a)).then(b=>bufs[m]=b).catch(()=>delete bufs[m])}
 function tone(m,dur=.8){if(!demo&&!$('snd').classList.contains('on'))return;audio();const n=ac.currentTime,g=ac.createGain();g.connect(ac.destination);g.gain.setValueAtTime(.9,n);g.gain.setTargetAtTime(0,n+dur,.08);
@@ -133,7 +133,7 @@ function tone(m,dur=.8){if(!demo&&!$('snd').classList.contains('on'))return;audi
  load(m);[1,2,3,4].forEach(h=>{const o=ac.createOscillator(),v=ac.createGain();o.frequency.value=h*440*2**((m-69)/12);v.gain.setValueAtTime(.2/h**1.5,n);v.gain.exponentialRampToValueAtTime(.001,n+4/h);o.connect(v).connect(g);o.start();o.stop(n+dur+.5)})}
 function click(strong){const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.frequency.value=strong?1600:1000;g.gain.setValueAtTime(.25,n);g.gain.exponentialRampToValueAtTime(.001,n+.05);o.connect(g).connect(ac.destination);o.start();o.stop(n+.06)}
 const audio=()=>{ac=ac||new AudioContext();ac.resume()};
-const held=new Set(),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let combo=0,hits=[],word={a:0};
+const held=new Set(),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let combo=0,shown=-1,hits=[],word={a:0};
 function release(m){held.delete(m);if(!running||demo)return;const n=notes.find(n=>n.hit&&n.m===m&&mine(n)&&t<n.b+n.d*.6&&t>=n.b-.4);if(n)n.short=true,errs[Math.floor(n.b/T)]=1,cells()}
 let sparks=[];
 function press(m){held.add(m);flash[m]=performance.now()+200;if(!running||demo||t<from()-.4)return;
@@ -143,11 +143,16 @@ function finish(){const list=notes.filter(n=>mine(n)&&n.b>=from()&&n.b<to()),lat
  a=Math.max(0,Math.round(100*(list.length-missed-errors-(late+short)/2)/list.length)),faults=errors+missed+late+short,
  report=`${errors} fausse(s) note(s), ${missed} manquée(s), ${late} hésitation(s), ${short} relâchée(s) trop tôt`;
  if(demo){reset();return}
- if(loop){const clean=!faults;if(clean)$('tempo').value=sp+5;reset();running=true;label('pause','Pause');$('msg').textContent=clean?'Passage parfait ! On accélère un peu.':`Encore une fois : ${report}.`;return}
+ if(loop){const clean=!faults;if(clean)$('tempo').value=sp+5;reset();if(clean&&+$('tempo').value>sp)word={a:1.8,t:'PLUS VITE ! '+$('tempo').value};running=true;label('pause','Pause');$('msg').textContent=clean?'Passage parfait ! On accélère un peu.':`Encore une fois : ${report}.`;return}
  if(full){const d=data[key()]||(data[key()]={h:[],best:0,tempo:0});d.h.push(a);d.best=Math.max(d.best,a);if(a>=80)d.tempo=Math.max(d.tempo,sp);save()}
  reset();cells();$('msg').textContent=`Terminé : ${a} % ${stars(a)}. ${faults?report+'. Les mesures en rouge sont à retravailler.':'Aucune erreur, bravo !'}`;showEnd(a,faults?report:'Aucune erreur !')}
 function showEnd(a,txt){const e=$('end');e.hidden=false;e.innerHTML=`<h2>${a>=95?'INCROYABLE !':a>=80?'BRAVO !':'CONTINUE !'}</h2><div class="stars">${stars(a)}</div><p>${a} % · ${txt}</p><div class="bar"><button id="map">Niveaux</button><button id="again" class="on">Rejouer</button></div>`;$('map').onclick=home;$('again').onclick=()=>e.hidden=true}
-async function midi(){try{const a=await navigator.requestMIDIAccess();const hook=()=>a.inputs.forEach(i=>i.onmidimessage=e=>{const[s,m,v]=e.data;if((s&240)===144&&v)press(m);else if((s&240)===128||(s&240)===144)release(m)});a.onstatechange=hook;hook()}catch(e){}}
+async function midi(){const say=t=>$('piano').textContent=t;
+ if(!navigator.requestMIDIAccess)return say('✗ Ce navigateur ne gère pas le MIDI');
+ try{const a=await navigator.requestMIDIAccess();const hook=()=>{const ins=[...a.inputs.values()].filter(i=>i.state!=='disconnected');
+  ins.forEach(i=>i.onmidimessage=e=>{const[st,m,v]=e.data;if((st&240)===144&&v){say('✓ '+i.name+' : '+NAMES[m%12]);press(m)}else if((st&240)===128||(st&240)===144)release(m)});
+  say(ins.length?'✓ '+ins[0].name:'✗ Aucun piano détecté (toucher pour réessayer)')};a.onstatechange=hook;hook()}
+ catch(e){say('✗ Accès MIDI refusé')}}
 $('back').onclick=home;
 document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>setHand(b.dataset.h));
 $('metro').onclick=$('wait').onclick=$('snd').onclick=e=>e.currentTarget.classList.toggle('on');
@@ -163,7 +168,8 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;requestAn
   const bt=Math.floor(t);if(bt!==beat){beat=bt;if(t<from()||$('metro').classList.contains('on'))click(((bt%T)+T)%T===0)}
   notes.forEach(n=>{if(!n.done&&!mine(n)&&t>=n.b){n.done=true;flash[n.m]=now+250;tone(n.m,n.d*60/$('tempo').value)}});
   if(t>=to()||(!notes.some(n=>!n.done)&&t>=to()-.1))finish()}
- [...$('cells').children].forEach((c,i)=>c.classList.toggle('now',i===Math.max(0,Math.floor(t/T))));
+ const cur=Math.max(0,Math.floor(t/T)),box=$('cells'),cell=box.children[cur];if(running&&cell&&cur!==shown){shown=cur;box.scrollTo({left:cell.offsetLeft-box.offsetLeft-box.clientWidth/3,behavior:'smooth'})}
+ [...box.children].forEach((c,i)=>c.classList.toggle('now',i===Math.max(0,Math.floor(t/T))));
  const W=cv.clientWidth,H=cv.clientHeight,p=devicePixelRatio||1;if(cv.width!==Math.round(W*p)||cv.height!==Math.round(H*p)){cv.width=W*p;cv.height=H*p}
  g.setTransform(p,0,0,p,0,0);g.clearRect(0,0,W,H);const css=getComputedStyle(document.body),col=v=>css.getPropertyValue('--'+v);
  const whites=[];for(let m=lo;m<=hi;m++)if(!isBlack(m))whites.push(m);
@@ -183,9 +189,9 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;requestAn
  if(running&&t<from()){g.fillStyle=col('ink');g.font='bold 90px system-ui';g.fillText(Math.max(1,Math.floor(t-from()+T)+1),W/2,line/3)}
  g.fillStyle=col('sun');g.fillRect(off,line-3,ww*whites.length,4);
  hits.splice(0).forEach(m=>{const k=keys.find(k=>k.m===m);if(!k)return;if(!calm)for(let i=0;i<16;i++)sparks.push({x:k.x+k.w/2,y:line,vx:(Math.random()-.5)*420,vy:-80-Math.random()*320,a:1});word={a:1,t:combo>=5?'SÉRIE × '+combo:['SUPER !','OUI !','TOP !'][combo%3]}});
- if(word.a>0){word.a-=dt*1.2;g.globalAlpha=Math.max(0,word.a);g.font='56px "Lilita One",sans-serif';g.fillText(word.t,W/2,line*.4-(1-word.a)*40);g.globalAlpha=1}
+ if(word.a>0){word.a-=dt*1.2;g.globalAlpha=Math.max(0,Math.min(1,word.a));g.font='56px "Lilita One",sans-serif';g.fillText(word.t,W/2,line*.4-Math.max(0,1-word.a)*40);g.globalAlpha=1}
  sparks=sparks.filter(q=>(q.a-=dt*1.8)>0);sparks.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=220*dt;g.globalAlpha=q.a;g.beginPath();g.arc(q.x,q.y,2+3*q.a,0,7);g.fill()});g.globalAlpha=1}
-home();requestAnimationFrame(frame);
+$('piano').onclick=midi;home();midi();requestAnimationFrame(frame);
 </script>
 </body>
 </html>
