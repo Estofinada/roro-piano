@@ -174,7 +174,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;requestAn
   if($('wait').classList.contains('on'))wait.forEach(n=>{if(t>=n.b){n.wait+=dt;if(n.wait>.6&&!errs[Math.floor(n.b/T)]){errs[Math.floor(n.b/T)]=1;cells()}}});
   wait.forEach(n=>{if(t>n.b+.35){n.done=true;missed++;combo=0;errs[Math.floor(n.b/T)]=1;cells()}});
   const bt=Math.floor(t);if(bt!==beat){beat=bt;if(t<from()||$('metro').classList.contains('on'))click(((bt%T)+T)%T===0)}
-  notes.forEach(n=>{if(!n.done&&!mine(n)&&t>=n.b){n.done=true;flash[n.m]=now+250;tone(n.m,n.d*60/bpm())}});
+  notes.forEach(n=>{if(!n.done&&!mine(n)&&t>=n.b){n.done=true;if(demo&&hand!=='B'&&n.h!==hand)return;flash[n.m]=now+250;tone(n.m,n.d*60/bpm())}});
   if(t>=to()||(!notes.some(n=>!n.done)&&t>=to()-.1))finish()}
  const cur=Math.max(0,Math.floor(t/T)),box=$('cells'),cell=box.children[cur];if(running&&cell&&cur!==shown){shown=cur;box.scrollTo({left:cell.offsetLeft-box.offsetLeft-box.clientWidth/3,behavior:'smooth'})}
  [...box.children].forEach((c,i)=>c.classList.toggle('now',i===Math.max(0,Math.floor(t/T))));
@@ -185,7 +185,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;requestAn
  keys=whites.map((m,i)=>({m,x:off+i*ww,y:line,w:ww,h:kh}));
  for(let m=lo;m<=hi;m++)if(isBlack(m)){const w=keys.find(k=>k.m===m-1);keys.push({m,x:w.x+ww*.68,y:line,w:ww*.64,h:kh*.6})}
  g.textAlign='center';g.textBaseline='middle';
- drawn=[];const next={};notes.forEach(n=>{if(!(demo||mine(n))||n.b<from()||n.b>=to()||n.b+n.d<=t)return;const k=keys.find(k=>k.m===n.m);if(!k)return;if(n.b-t<.4&&n.b+n.d-.1>t)next[n.m]=n;
+ drawn=[];const next={};notes.forEach(n=>{if(!(demo?hand==='B'||n.h===hand:mine(n))||n.b<from()||n.b>=to()||n.b+n.d<=t)return;const k=keys.find(k=>k.m===n.m);if(!k)return;if(n.b-t<.4&&n.b+n.d-.1>t)next[n.m]=n;
   const y=line-(n.b-t)*px-n.d*px+4,h=Math.min(n.d*px-4,line-y);if(h<=0||y+h<0)return;drawn.push({n,x:k.x+5,y,w:k.w-10,h});
   g.fillStyle=col(n.h==='R'?'r':'l');g.beginPath();g.roundRect(k.x+5,y,k.w-10,h,8);g.fill();
   g.strokeStyle='#ffd1e8';g.lineWidth=3;g.stroke();g.fillStyle='#2a0f33';g.font='28px "Lilita One",sans-serif';if(h>22||editing)g.fillText(n.f,k.x+k.w/2,y+h-12);
