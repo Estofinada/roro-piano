@@ -73,7 +73,7 @@ const IC={pen:'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',again:'M4 12a8 8 0 1 0 3-6M4 
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`,label=(k,x)=>$('go').innerHTML=ico(k)+x;
 document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',ico(b.dataset.i)));
 const Y=[75,42,62,28];let sel=null;
-const top3=s=>data[s.id+'B']&&data[s.id+'B'].done?3:0;
+const top3=s=>['R','L','B'].filter(k=>data[s.id+k]&&data[s.id+k].done).length;
 const row=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 function parseMidi(buf){const u=new Uint8Array(buf);let p=0;const rd=n=>{let v=0;while(n--)v=v*256+u[p++];return v},vl=()=>{let v=0,c;do{c=u[p++];v=v*128+(c&127)}while(c&128);return v};
  if(rd(4)!==0x4d546864)throw 0;const hl=rd(4);rd(2);const nt=rd(2),div=rd(2);p=8+hl;if(div&0x8000)throw 0;let T=0,tempo=0;const out=[];
@@ -148,9 +148,9 @@ function finish(){const list=notes.filter(n=>mine(n)&&n.b>=from()&&n.b<to()),lat
  report=`${errors} fausse(s) note(s), ${missed} manquée(s), ${late} hésitation(s), ${short} relâchée(s) trop tôt`;
  if(demo){reset();return}
  if(loop){const clean=!faults;if(clean)setPct(sp+5);reset();if(clean)word={a:1.8,t:sp>=100?'PARFAIT À 100 % !':'PLUS VITE ! '+pct+' %'};running=true;label('pause','Pause');$('msg').textContent=clean?(sp>=100?'Bravo, boucle réussie au tempo normal !':'Passage parfait ! On accélère un peu.'):`Encore une fois : ${report}.`;return}
- let star=false;if(full){star=hand==='B'&&runMin>=100&&!waited&&!faults;const d=data[key()]||(data[key()]={h:[],best:0,tempo:0});if(star)d.done=true;d.h.push(a);d.best=Math.max(d.best,a);save()}
- reset();cells();$('msg').textContent=`Terminé : ${a} %. ${faults?report+'. Les mesures en rouge sont à retravailler.':'Aucune erreur, bravo !'}`;showEnd(a,(faults?report:'Aucune erreur !')+(star?'':'<br>Pour les étoiles : deux mains, 100 %, sans faute, « Attendre » désactivé.'),star)}
-function showEnd(a,txt,star){const e=$('end');e.hidden=false;e.innerHTML=`<h2>${a>=95?'INCROYABLE !':a>=80?'BRAVO !':'CONTINUE !'}</h2><div class="stars">${star?'★★★':'☆☆☆'}</div><p>${a} % · ${txt}</p><div class="bar"><button id="map">Niveaux</button><button id="replay" class="on">Rejouer</button></div>`;$('map').onclick=home;$('replay').onclick=()=>e.hidden=true}
+ let star=false;if(full){star=runMin>=100&&!waited&&!faults;const d=data[key()]||(data[key()]={h:[],best:0,tempo:0});if(star)d.done=true;d.h.push(a);d.best=Math.max(d.best,a);save()}
+ reset();cells();$('msg').textContent=`Terminé : ${a} %. ${faults?report+'. Les mesures en rouge sont à retravailler.':'Aucune erreur, bravo !'}`;showEnd(a,(star?(hand==='B'?'Étoile des deux mains gagnée ! ':hand==='R'?'Étoile de la main droite gagnée ! ':'Étoile de la main gauche gagnée ! '):'')+(faults?report:'Aucune erreur !')+(star?'':'<br>Pour les étoiles : morceau entier à 100 %, sans faute, « Attendre » désactivé.'))}
+function showEnd(a,txt){const e=$('end');e.hidden=false;e.innerHTML=`<h2>${a>=95?'INCROYABLE !':a>=80?'BRAVO !':'CONTINUE !'}</h2><div class="stars">${row(top3(S))}</div><p>${a} % · ${txt}</p><div class="bar"><button id="map">Niveaux</button><button id="replay" class="on">Rejouer</button></div>`;$('map').onclick=home;$('replay').onclick=()=>e.hidden=true}
 async function midi(){const say=t=>$('piano').textContent=t;
  if(!navigator.requestMIDIAccess)return say('✗ Ce navigateur ne gère pas le MIDI');
  try{const a=await navigator.requestMIDIAccess();const hook=()=>{const ins=[...a.inputs.values()].filter(i=>i.state!=='disconnected');
