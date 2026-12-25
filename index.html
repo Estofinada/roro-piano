@@ -47,7 +47,7 @@ canvas{flex:1;min-height:0;width:100%;touch-action:none}
 <div id="cells" title="Touchez la première puis la dernière mesure à répéter"></div>
 <div class="bar"><p id="msg" role="status"></p><span class="sp"></span><label>Vitesse <input id="tempo" type="range" min="30" max="140" value="60"> <span id="tv"></span></label></div>
 <canvas id="c"></canvas>
-<div class="bar"><button data-h="R">Main droite</button><button data-h="L">Main gauche</button><button data-h="B">Deux mains</button><span class="sp"></span><button id="listen" data-i="head">Écouter</button><button id="go"></button></div>
+<div class="bar"><button data-h="R">Main droite</button><button data-h="L">Main gauche</button><button data-h="B">Deux mains</button><span class="sp"></span><button id="listen" data-i="head">Écouter</button><button id="again" data-i="again">Recommencer</button><button id="go"></button></div>
 <div id="end" hidden></div>
 </section>
 <script>
@@ -69,7 +69,7 @@ const save=()=>{try{localStorage.setItem('piano',JSON.stringify(data))}catch(e){
 let T=4,S,notes,bars,hand='R',t=0,running=false,demo=false,loop=null,pick=null,errs={},errors=0,missed=0,beat=null,last=0,flash={},wrong={},ac,lo,hi,full=true;
 const key=()=>S.id+hand;
 const stars=a=>a==null?'☆☆☆':a>=95?'★★★':a>=80?'★★☆':'★☆☆';
-const IC={play:'M7 4l13 8-13 8z',pause:'M8 5v14M16 5v14',stop:'M6 6h12v12H6z',back:'M14 5l-7 7 7 7',metro:'M8 3h8l3 18H5zM12 16l6-10',wait:'M6 3h12M6 21h12M7 3c0 8 10 10 10 18M17 3c0 8-10 10-10 18',note:'M9 18V5l11-2v12M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 15a3 3 0 1 1-6 0a3 3 0 0 1 6 0',head:'M4 15v-3a8 8 0 0 1 16 0v3M4 14h3v6H4zM17 14h3v6h-3z'};
+const IC={again:'M4 12a8 8 0 1 0 3-6M4 3v5h5',play:'M7 4l13 8-13 8z',pause:'M8 5v14M16 5v14',stop:'M6 6h12v12H6z',back:'M14 5l-7 7 7 7',metro:'M8 3h8l3 18H5zM12 16l6-10',wait:'M6 3h12M6 21h12M7 3c0 8 10 10 10 18M17 3c0 8-10 10-10 18',note:'M9 18V5l11-2v12M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 15a3 3 0 1 1-6 0a3 3 0 0 1 6 0',head:'M4 15v-3a8 8 0 0 1 16 0v3M4 14h3v6H4zM17 14h3v6h-3z'};
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`,label=(k,x)=>$('go').innerHTML=ico(k)+x;
 document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',ico(b.dataset.i)));
 const Y=[75,42,62,28];let sel=null;
@@ -146,7 +146,7 @@ function finish(){const list=notes.filter(n=>mine(n)&&n.b>=from()&&n.b<to()),lat
  if(loop){const clean=!faults;if(clean)$('tempo').value=sp+5;reset();if(clean&&+$('tempo').value>sp)word={a:1.8,t:'PLUS VITE ! '+$('tempo').value};running=true;label('pause','Pause');$('msg').textContent=clean?'Passage parfait ! On accélère un peu.':`Encore une fois : ${report}.`;return}
  if(full){const d=data[key()]||(data[key()]={h:[],best:0,tempo:0});d.h.push(a);d.best=Math.max(d.best,a);if(a>=80)d.tempo=Math.max(d.tempo,sp);save()}
  reset();cells();$('msg').textContent=`Terminé : ${a} % ${stars(a)}. ${faults?report+'. Les mesures en rouge sont à retravailler.':'Aucune erreur, bravo !'}`;showEnd(a,faults?report:'Aucune erreur !')}
-function showEnd(a,txt){const e=$('end');e.hidden=false;e.innerHTML=`<h2>${a>=95?'INCROYABLE !':a>=80?'BRAVO !':'CONTINUE !'}</h2><div class="stars">${stars(a)}</div><p>${a} % · ${txt}</p><div class="bar"><button id="map">Niveaux</button><button id="again" class="on">Rejouer</button></div>`;$('map').onclick=home;$('again').onclick=()=>e.hidden=true}
+function showEnd(a,txt){const e=$('end');e.hidden=false;e.innerHTML=`<h2>${a>=95?'INCROYABLE !':a>=80?'BRAVO !':'CONTINUE !'}</h2><div class="stars">${stars(a)}</div><p>${a} % · ${txt}</p><div class="bar"><button id="map">Niveaux</button><button id="replay" class="on">Rejouer</button></div>`;$('map').onclick=home;$('replay').onclick=()=>e.hidden=true}
 async function midi(){const say=t=>$('piano').textContent=t;
  if(!navigator.requestMIDIAccess)return say('✗ Ce navigateur ne gère pas le MIDI');
  try{const a=await navigator.requestMIDIAccess();const hook=()=>{const ins=[...a.inputs.values()].filter(i=>i.state!=='disconnected');
@@ -157,6 +157,7 @@ $('back').onclick=home;
 document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>setHand(b.dataset.h));
 $('metro').onclick=$('wait').onclick=$('snd').onclick=e=>e.currentTarget.classList.toggle('on');
 $('go').onclick=()=>{audio();if(demo)reset();if(!running&&t<=from()-T){errs={};cells()}running=!running;running?label('pause','Pause'):label('play','Continuer')};
+$('again').onclick=()=>{audio();reset();running=true;label('pause','Pause')};
 $('listen').onclick=()=>{audio();reset();demo=running=true;label('stop','Arrêter')};
 const cv=$('c'),g=cv.getContext('2d');let keys=[];
 cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;const k=[...keys].reverse().find(k=>x>=k.x&&x<k.x+k.w&&y>=k.y&&y<k.y+k.h);if(k){mouse=k.m;tone(k.m);press(k.m)}};
