@@ -44,6 +44,11 @@ button{transition:scale .12s}button:active{scale:.9}.locked{opacity:.45;filter:g
 .enter .spot{animation:pop .45s backwards}#play{animation:slide .3s}@keyframes slide{from{opacity:0;translate:40px 0}}
 .sp2{position:absolute;left:50%;top:40%;border-radius:50%;pointer-events:none}
 button[data-h].locked{opacity:.75;filter:none}button[data-h].locked::after,.lk{content:'';display:inline-block;width:18px;height:18px;vertical-align:middle;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 11V8a5 5 0 0 1 10 0v3' fill='none' stroke='%23ffd23f' stroke-width='3'/%3E%3Crect x='4' y='10' width='16' height='12' rx='3' fill='%23ffd23f'/%3E%3C/svg%3E") center/contain no-repeat}
+.msgbar{flex-wrap:nowrap;height:46px;flex:none}.msgbar p{flex:1;min-width:0;max-height:44px;overflow:hidden;font-size:15px;line-height:22px}
+.tempo{display:flex;align-items:center;gap:10px;flex:none}.bottom{flex:none;flex-wrap:nowrap;min-height:70px}.bottom button{white-space:nowrap}
+#go{width:270px;flex:none;padding-left:0;padding-right:0}
+@media(max-width:1050px){.bottom{flex-wrap:wrap}.bottom .sp{flex-basis:100%}#again{margin-left:auto}}
+#piano{top:0!important;padding:0 8px!important;line-height:16px;box-shadow:none}#play{padding-top:20px}
 </style>
 </head>
 <body>
@@ -52,9 +57,9 @@ button[data-h].locked{opacity:.75;filter:none}button[data-h].locked::after,.lk{c
 <div class="bar"><button id="back" data-i="back" class="small">Niveaux</button><b id="name"></b><span class="sp"></span>
 <button id="edit" data-i="pen" class="small">Doigtés</button><button id="metro" data-i="metro" class="small on">Métronome</button><button id="wait" data-i="wait" class="small on">Attendre</button><button id="snd" data-i="note" class="small on">Son</button></div>
 <div id="cells" title="Touchez la première puis la dernière mesure à répéter"></div>
-<div class="bar"><p id="msg" role="status"></p><span class="sp"></span><span>Tempo</span><button id="less" class="small" aria-label="Moins vite">−</button><b id="tv" style="min-width:3.5em;text-align:center"></b><button id="more" class="small" aria-label="Plus vite">+</button></div>
+<div class="bar msgbar"><p id="msg" role="status"></p><span class="tempo"><span>Tempo</span><button id="less" class="small" aria-label="Moins vite">−</button><b id="tv" style="min-width:3.5em;text-align:center"></b><button id="more" class="small" aria-label="Plus vite">+</button></span></div>
 <canvas id="c"></canvas>
-<div class="bar"><button data-h="R">Main droite</button><button data-h="L">Main gauche</button><button data-h="B">Deux mains</button><span class="sp"></span><button id="listen" data-i="head">Écouter</button><button id="again" data-i="again">Recommencer</button><button id="go"></button></div>
+<div class="bar bottom"><button data-h="R">Main droite</button><button data-h="L">Main gauche</button><button data-h="B">Deux mains</button><span class="sp"></span><button id="listen" data-i="head">Écouter</button><button id="again" data-i="again">Recommencer</button><button id="go"></button></div>
 <div id="end" hidden></div>
 </section>
 <script>
@@ -157,7 +162,7 @@ function tone(m,dur=.8){if(!demo&&!$('snd').classList.contains('on'))return;audi
 function click(strong){const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.frequency.value=strong?1600:1000;g.gain.setValueAtTime(.25,n);g.gain.exponentialRampToValueAtTime(.001,n+.05);o.connect(g).connect(ac.destination);o.start();o.stop(n+.06)}
 const audio=()=>{ac=ac||new AudioContext();ac.resume()};
 const held=new Set(),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let combo=0,shown=-1,editing=false,drawn=[],hits=[],word={a:0};
-function release(m){held.delete(m);if(!running||demo)return;const n=notes.find(n=>n.hit&&n.m===m&&mine(n)&&t<n.b+n.d*.6&&t>=n.b-.4);if(n)n.short=true,errs[Math.floor(n.b/T)]=1,cells()}
+function release(m){held.delete(m);if(!running||demo)return;const n=notes.find(n=>n.hit&&n.m===m&&mine(n)&&(n.b+n.d-t)*60/bpm()>1&&t>=n.b-.4);if(n)n.short=true,wrong[n.m]=performance.now()+700,word={a:1.8,t:'Relâché trop tôt · mesure '+(Math.floor(n.b/T)+1),c:'#ff9f1c'},errs[Math.floor(n.b/T)]=1,cells()}
 let sparks=[];
 function press(m){held.add(m);flash[m]=performance.now()+200;if(!running||demo||t<from()-.4)return;
  const n=notes.find(n=>!n.done&&mine(n)&&n.m===m&&n.b-t<=.4);
@@ -166,13 +171,13 @@ function finish(){const list=notes.filter(n=>mine(n)&&n.b>=from()&&n.b<to()),lat
  a=Math.max(0,Math.round(100*(list.length-missed-errors-(late+short)/2)/list.length)),faults=errors+missed+late+short,
  report=`${errors} fausse(s) note(s), ${missed} manquée(s), ${late} hésitation(s), ${short} relâchée(s) trop tôt`;
  if(demo){reset();return}
- if(loop){const clean=!faults;if(clean)setPct(sp+5);reset();if(clean)word={a:1.8,t:sp>=100?'PARFAIT À 100 % !':'PLUS VITE ! '+pct+' %'};running=true;label('pause','Pause');$('msg').textContent=clean?(sp>=100?'Bravo, boucle réussie au tempo normal !':'Passage parfait ! On accélère un peu.'):`Encore une fois : ${report}.`;return}
+ if(loop){const clean=!faults;if(clean)setPct(sp+10);errs={};reset();if(clean)word={a:1.8,t:sp>=100?'PARFAIT À 100 % !':'PLUS VITE ! '+pct+' %'};running=true;label('pause','Pause');$('msg').textContent=clean?(sp>=100?'Bravo, boucle réussie au tempo normal !':'Passage parfait ! On accélère un peu.'):`Encore une fois : ${report}.`;return}
  let star=false,news='';const i=SONGS.indexOf(S),was=()=>[handOpen(S,'L'),handOpen(S,'B'),i+1<SONGS.length&&songOpen(i+1)],w=was();if(full){star=runMin>=100&&!faults;const d=data[key()]||(data[key()]={h:[],best:0,tempo:0});if(star)d.done=true;d.fill=Math.max(d.fill||0,star?100:Math.min(95,Math.round(a*(.5+runMin/200))));d.h.push(a);d.best=Math.max(d.best,a);save()}
  news=was().map((v,j)=>v&&!w[j]?['Main gauche débloquée !','Deux mains débloquées !','Un nouveau morceau est disponible !'][j]:'').filter(Boolean).join(' ');
  reset();['R','L','B'].forEach(h=>document.querySelector(`[data-h="${h}"]`).classList.toggle('locked',!handOpen(S,h)));cells();$('msg').textContent=`Terminé : ${a} %. ${faults?report+'. Les mesures en rouge sont à retravailler.':'Aucune erreur, bravo !'}`;lastClean=!faults;if(star)celebrate();else if(news)fanfare();else blip(523,523,.3);showEnd(a,(news?'<b>'+news+'</b><br>':'')+(star?(hand==='B'?'Étoile des deux mains gagnée ! ':hand==='R'?'Étoile de la main droite gagnée ! ':'Étoile de la main gauche gagnée ! '):'')+(faults?report:'Aucune erreur !')+(star?'':'<br>Pour les étoiles : morceau entier, tempo à 100 %, sans faute.'),star)}
 let lastClean=false;
 function showEnd(a,txt,star){const e=$('end'),full=top3(S)===3,nextHand=star&&!full&&hand!=='B'?(hand==='R'?'L':'B'):null,level=star&&(hand==='B'||full);
- const step=!star&&!full,up=lastClean?Math.min(100,pct+5):pct;
+ const step=!star&&!full,up=lastClean?Math.min(100,pct+10):pct;
  const A=nextHand?'Travailler encore':level||full?'Menu':'Niveaux',B=nextHand?(nextHand==='L'?'Commencer la main gauche':'Commencer les deux mains'):level?'Continuer ce morceau':full?'Rejouer':`Continuer à ${up} %`;
  e.hidden=false;e.innerHTML=`<h2>${level?'NIVEAU RÉUSSI !':a>=95?'INCROYABLE !':a>=80?'BRAVO !':'CONTINUE !'}</h2><div class="stars">${trio(S)}</div><p>${a} % · ${txt}</p><div class="bar"><button id="map">${A}</button><button id="replay" class="on">${B}</button></div>`;
  const again=()=>{errs={};reset()};
@@ -186,13 +191,13 @@ async function midi(){const say=t=>$('piano').textContent=t;
   ins.forEach(i=>i.onmidimessage=e=>{const[st,m,v]=e.data;if((st&240)===144&&v){say('✓ '+i.name+' : '+NAMES[m%12]);press(m)}else if((st&240)===128||(st&240)===144)release(m)});
   say(ins.length?'✓ '+ins[0].name:'✗ Aucun piano détecté (toucher pour réessayer)')};a.onstatechange=hook;hook()}
  catch(e){say('✗ Accès MIDI refusé')}}
-$('less').onclick=()=>setPct(pct-5);$('more').onclick=()=>setPct(pct+5);
+$('less').onclick=()=>setPct(pct-10);$('more').onclick=()=>setPct(pct+10);
 $('back').onclick=()=>{entering=true;home()};
 document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const h=b.dataset.h;if(handOpen(S,h))setHand(h);else $('msg').textContent=`Pour débloquer : remplis d’abord l’étoile de la main ${h==='L'?'droite':'gauche'} (100 %).`});
 $('metro').onclick=$('wait').onclick=$('snd').onclick=e=>e.currentTarget.classList.toggle('on');
 $('go').onclick=()=>{audio();if(editing)reset();if(demo)reset();if(!running&&t<=from()-T){errs={};runMin=pct;cells()}running=!running;running?label('pause','Pause'):label('play','Continuer')};
 $('edit').onclick=e=>{const on=!editing;loop=pick=null;reset();if(on){editing=true;t=0;e.currentTarget.classList.add('on');$('msg').textContent='Touchez une note qui tombe pour changer son doigt. Touchez une mesure pour y aller.'}else $('msg').textContent='Doigtés enregistrés.'};
-$('again').onclick=()=>{audio();reset();running=true;label('pause','Pause')};
+$('again').onclick=()=>{audio();errs={};reset();running=true;label('pause','Pause')};
 $('listen').onclick=()=>{audio();reset();demo=running=true;label('stop','Arrêter')};
 const cv=$('c'),g=cv.getContext('2d');let keys=[];
 cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
@@ -216,7 +221,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;requestAn
  g.textAlign='center';g.textBaseline='middle';
  drawn=[];const next={};notes.forEach(n=>{if(!(demo?hand==='B'||n.h===hand:mine(n))||n.b<from()||n.b>=to()||n.b+n.d<=t)return;const k=keys.find(k=>k.m===n.m);if(!k)return;if(n.b-t<=.02&&n.b+n.d-.1>t)next[n.m]=n;
   const y=line-(n.b-t)*px-n.d*px+4,h=Math.min(n.d*px-4,line-y);if(h<=0||y+h<0)return;drawn.push({n,x:k.x+5,y,w:k.w-10,h});
-  g.fillStyle=n.b-t<=.02?'#35d07f':col(n.h==='R'?'r':'l');g.beginPath();g.roundRect(k.x+5,y,k.w-10,h,8);g.fill();
+  g.fillStyle=n.short?'#ff9f1c':n.b-t<=.02?'#35d07f':col(n.h==='R'?'r':'l');g.beginPath();g.roundRect(k.x+5,y,k.w-10,h,8);g.fill();
   g.strokeStyle='#ffd1e8';g.lineWidth=3;g.stroke();g.fillStyle='#2a0f33';g.font='28px "Lilita One",sans-serif';;
   if(running&&n.hit&&held.has(n.m)&&t>=n.b-.1)for(let i=0;i<2;i++)sparks.push({x:k.x+k.w/2,y:line,vx:(Math.random()-.5)*160,vy:-60-Math.random()*180,a:1})});
  drawn.forEach(q=>{const x=q.x+q.w/2,y=q.h<30?q.y+q.h/2:q.y+q.h-16,R=Math.min(14,q.w/2);g.fillStyle='#fff';g.strokeStyle='#2a0f33';g.lineWidth=2;g.beginPath();g.arc(x,y,R,0,7);g.fill();g.stroke();g.fillStyle='#2a0f33';g.font=Math.round(R*1.5)+'px "Lilita One",sans-serif';g.fillText(q.n.f,x,y+1)});
