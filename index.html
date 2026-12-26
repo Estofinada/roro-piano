@@ -86,8 +86,9 @@ const fluid=p=>{const i='c'+uid++;return`<svg class="fl" viewBox="0 0 24 24" rol
 const trio=s=>['R','L','B'].map(k=>{const d=data[s.id+k];return fluid(d?d.done?100:d.fill||0:0)}).join('');
 let free=false;try{free=localStorage.getItem('piano_free')==='1'}catch(e){}
 const ok=(s,k)=>((data[s.id+k]||{}).best||0)>=80;
-const songOpen=i=>free||!i||!!SONGS[i].notes||ok(SONGS[i-1],'B');
-const handOpen=(s,h)=>free||!!s.notes||h==='R'||ok(s,h)||ok(s,h==='L'?'R':'L');
+const done=(s,k)=>!!(data[s.id+k]||{}).done;
+const songOpen=i=>free||!i||!!SONGS[i].notes||done(SONGS[i-1],'B');
+const handOpen=(s,h)=>free||h==='R'||done(s,h)||done(s,h==='L'?'R':'L');
 function blip(f,f2,d=.09,at=0,v=.12){if(!$('snd').classList.contains('on'))return;audio();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+at;o.type='sine';o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f2,n+d);g.gain.setValueAtTime(v*.5,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d+.02)}
 const fanfare=()=>[523,659,784,1047].forEach((f,i)=>blip(f,f,.22,i*.11,.2));
 addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b)b.classList.contains('locked')?blip(220,180,.06,0,.2):blip(1100,800,.03,0,.16)});
@@ -130,7 +131,7 @@ function home(){running=false;$('play').style.display='none';const h=$('home');h
  const fb=document.createElement('button');fb.className='small'+(free?' on':'');fb.textContent=free?'Mode libre activé':'Mode libre';fb.onclick=()=>{free=!free;try{localStorage.setItem('piano_free',free?'1':'0')}catch(e){}home()};h.querySelector('header').append(fb);$('imp').onclick=()=>$('file').click();h.querySelector('.node.sel').scrollIntoView({block:'nearest',inline:'center'});
  if(sel.notes){const x=document.createElement('button');x.className='small';x.textContent='Retirer ce morceau';twice(x,()=>{SONGS.splice(SONGS.indexOf(sel),1);imported=imported.filter(s=>s!==sel);keep();['R','L','B'].forEach(k=>delete data[sel.id+k]);save();sel=null;home()});h.querySelector('footer div').append(x)}
  if($('clear'))twice($('clear'),()=>{['R','L','B'].forEach(k=>delete data[sel.id+k]);save();home()});}
-function open(s){S=s;T=s.t||4;notes=s.notes?s.notes.map(n=>({...n})):[...parse(s.r,'R'),...parse(s.l,'L')];bars=Math.ceil(Math.max(...notes.map(n=>n.b+n.d))/T);loop=pick=null;
+function open(s){S=s;T=s.t||4;notes=s.notes?s.notes.map(n=>({...n})):[...parse(s.r,'R'),...parse(s.l,'L')];bars=Math.ceil(Math.max(...notes.map(n=>n.b+n.d))/T);loop=pick=null;pct=60;
  notes.forEach((n,i)=>{n.i=i;n.f=(fg[s.id]||{})[i]||n.f});
  $('home').style.display='none';$('play').style.display='flex';$('name').textContent=s.n;setHand('R');midi()}
 function setHand(h){hand=h;document.querySelectorAll('[data-h]').forEach(b=>{b.classList.toggle('on',b.dataset.h===h);b.classList.toggle('locked',!handOpen(S,b.dataset.h))});
@@ -167,9 +168,16 @@ function finish(){const list=notes.filter(n=>mine(n)&&n.b>=from()&&n.b<to()),lat
  if(demo){reset();return}
  if(loop){const clean=!faults;if(clean)setPct(sp+5);reset();if(clean)word={a:1.8,t:sp>=100?'PARFAIT À 100 % !':'PLUS VITE ! '+pct+' %'};running=true;label('pause','Pause');$('msg').textContent=clean?(sp>=100?'Bravo, boucle réussie au tempo normal !':'Passage parfait ! On accélère un peu.'):`Encore une fois : ${report}.`;return}
  let star=false,news='';const i=SONGS.indexOf(S),was=()=>[handOpen(S,'L'),handOpen(S,'B'),i+1<SONGS.length&&songOpen(i+1)],w=was();if(full){star=runMin>=100&&!faults;const d=data[key()]||(data[key()]={h:[],best:0,tempo:0});if(star)d.done=true;d.fill=Math.max(d.fill||0,star?100:Math.min(95,Math.round(a*(.5+runMin/200))));d.h.push(a);d.best=Math.max(d.best,a);save()}
- news=was().map((v,j)=>v&&!w[j]?['Main gauche débloquée !','Deux mains débloquées !','Nouveau morceau débloqué !'][j]:'').filter(Boolean).join(' ');
- reset();['R','L','B'].forEach(h=>document.querySelector(`[data-h="${h}"]`).classList.toggle('locked',!handOpen(S,h)));cells();$('msg').textContent=`Terminé : ${a} %. ${faults?report+'. Les mesures en rouge sont à retravailler.':'Aucune erreur, bravo !'}`;if(star)celebrate();else if(news)fanfare();else blip(523,523,.3);showEnd(a,(news?'<b>'+news+'</b><br>':'')+(star?(hand==='B'?'Étoile des deux mains gagnée ! ':hand==='R'?'Étoile de la main droite gagnée ! ':'Étoile de la main gauche gagnée ! '):'')+(faults?report:'Aucune erreur !')+(star?'':'<br>Pour les étoiles : morceau entier, tempo à 100 %, sans faute.'))}
-function showEnd(a,txt){const e=$('end');e.hidden=false;e.innerHTML=`<h2>${a>=95?'INCROYABLE !':a>=80?'BRAVO !':'CONTINUE !'}</h2><div class="stars">${trio(S)}</div><p>${a} % · ${txt}</p><div class="bar"><button id="map">Niveaux</button><button id="replay" class="on">${top3(S)===3?'Rejouer':'Continuer'}</button></div>`;$('map').onclick=home;$('replay').onclick=()=>{e.hidden=true;if(top3(S)===3||a<80)return;const i=SONGS.indexOf(S);if(hand==='R')setHand('L');else if(hand==='L')setHand('B');else if(i+1<SONGS.length){sel=SONGS[i+1];open(sel)}}}
+ news=was().map((v,j)=>v&&!w[j]?['Main gauche débloquée !','Deux mains débloquées !','Un nouveau morceau est disponible !'][j]:'').filter(Boolean).join(' ');
+ reset();['R','L','B'].forEach(h=>document.querySelector(`[data-h="${h}"]`).classList.toggle('locked',!handOpen(S,h)));cells();$('msg').textContent=`Terminé : ${a} %. ${faults?report+'. Les mesures en rouge sont à retravailler.':'Aucune erreur, bravo !'}`;lastClean=!faults;if(star)celebrate();else if(news)fanfare();else blip(523,523,.3);showEnd(a,(news?'<b>'+news+'</b><br>':'')+(star?(hand==='B'?'Étoile des deux mains gagnée ! ':hand==='R'?'Étoile de la main droite gagnée ! ':'Étoile de la main gauche gagnée ! '):'')+(faults?report:'Aucune erreur !')+(star?'':'<br>Pour les étoiles : morceau entier, tempo à 100 %, sans faute.'),star)}
+let lastClean=false;
+function showEnd(a,txt,star){const e=$('end'),full=top3(S)===3,nextHand=star&&!full&&hand!=='B'?(hand==='R'?'L':'B'):null,level=star&&(hand==='B'||full);
+ const step=!star&&!full,up=lastClean?Math.min(100,pct+5):pct;
+ const A=nextHand?'Travailler encore':level||full?'Menu':'Niveaux',B=nextHand?(nextHand==='L'?'Commencer la main gauche':'Commencer les deux mains'):level?'Continuer ce morceau':full?'Rejouer':`Continuer à ${up} %`;
+ e.hidden=false;e.innerHTML=`<h2>${level?'NIVEAU RÉUSSI !':a>=95?'INCROYABLE !':a>=80?'BRAVO !':'CONTINUE !'}</h2><div class="stars">${trio(S)}</div><p>${a} % · ${txt}</p><div class="bar"><button id="map">${A}</button><button id="replay" class="on">${B}</button></div>`;
+ const again=()=>{errs={};reset()};
+ $('map').onclick=()=>{if(nextHand)again();else{entering=true;home()}};
+ $('replay').onclick=()=>{audio();if(nextHand){setPct(60);setHand(nextHand)}else{if(step)setPct(up);again();if(step){running=true;label('pause','Pause')}}}}
 function celebrate(){setTimeout(()=>{const e=$('end');if(e.hidden)return;const snd=$('snd'),was=snd.classList.contains('on');snd.classList.add('on');fanfare();[1319,1568,2093,2637].forEach((f,i)=>blip(f,f*1.02,.3,.45+i*.07,.12));snd.classList.toggle('on',was);
  for(let i=0;i<110;i++){const p=document.createElement('i'),a=Math.random()*7,d=120+Math.random()*420,z=6+Math.random()*12;p.className='sp2';p.style.cssText=`width:${z}px;height:${z}px;background:${['#ffd23f','#ff4fa3','#4de1ff','#fff'][i%4]}`;e.append(p);p.animate([{translate:'0 0',opacity:1},{translate:`${Math.cos(a)*d}px ${Math.sin(a)*d}px`,opacity:1,offset:.6},{translate:`${Math.cos(a)*d}px ${Math.sin(a)*d+140}px`,opacity:0}],{duration:1200+Math.random()*700,easing:'cubic-bezier(.15,.8,.4,1)',fill:'forwards'}).onfinish=()=>p.remove()}},1100)}
 async function midi(){const say=t=>$('piano').textContent=t;
@@ -180,7 +188,7 @@ async function midi(){const say=t=>$('piano').textContent=t;
  catch(e){say('✗ Accès MIDI refusé')}}
 $('less').onclick=()=>setPct(pct-5);$('more').onclick=()=>setPct(pct+5);
 $('back').onclick=()=>{entering=true;home()};
-document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const h=b.dataset.h;if(handOpen(S,h))setHand(h);else $('msg').textContent=`Pour débloquer : réussis d’abord la main ${h==='L'?'droite':'gauche'} à 80 %, morceau entier.`});
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const h=b.dataset.h;if(handOpen(S,h))setHand(h);else $('msg').textContent=`Pour débloquer : remplis d’abord l’étoile de la main ${h==='L'?'droite':'gauche'} (100 %).`});
 $('metro').onclick=$('wait').onclick=$('snd').onclick=e=>e.currentTarget.classList.toggle('on');
 $('go').onclick=()=>{audio();if(editing)reset();if(demo)reset();if(!running&&t<=from()-T){errs={};runMin=pct;cells()}running=!running;running?label('pause','Pause'):label('play','Continuer')};
 $('edit').onclick=e=>{const on=!editing;loop=pick=null;reset();if(on){editing=true;t=0;e.currentTarget.classList.add('on');$('msg').textContent='Touchez une note qui tombe pour changer son doigt. Touchez une mesure pour y aller.'}else $('msg').textContent='Doigtés enregistrés.'};
