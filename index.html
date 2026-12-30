@@ -98,14 +98,14 @@ function blip(f,f2,d=.09,at=0,v=.12){if(!$('snd').classList.contains('on'))retur
 const fanfare=()=>[523,659,784,1047].forEach((f,i)=>blip(f,f,.22,i*.11,.2));
 addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b)b.classList.contains('locked')?blip(220,180,.06,0,.2):blip(1100,800,.03,0,.16)});
 function parseMidi(buf){const u=new Uint8Array(buf);let p=0;const rd=n=>{let v=0;while(n--)v=v*256+u[p++];return v},vl=()=>{let v=0,c;do{c=u[p++];v=v*128+(c&127)}while(c&128);return v};
- if(rd(4)!==0x4d546864)throw 0;const hl=rd(4);rd(2);const nt=rd(2),div=rd(2);p=8+hl;if(div&0x8000)throw 0;let T=0,tempo=0;const out=[];
+ if(rd(4)!==0x4d546864)throw 0;const hl=rd(4);rd(2);const nt=rd(2),div=rd(2);p=8+hl;if(div&0x8000)throw 0;let T=0,tempo=0,comp=false;const out=[];
  for(let k=0;k<nt&&p<u.length;k++){const id=rd(4),len=rd(4),end=p+len;if(id!==0x4d54726b){p=end;continue}let tick=0,st=0;const on={};
   while(p<end){tick+=vl();if(u[p]&128)st=u[p++];
-   if(st===255){const ty=u[p++],l=vl();if(ty===81&&!tempo)tempo=Math.round(6e7/(u[p]*65536+u[p+1]*256+u[p+2]));if(ty===88&&!T)T=u[p]*4/2**u[p+1];p+=l}else if(st===240||st===247){const l=vl();p+=l}
+   if(st===255){const ty=u[p++],l=vl();if(ty===81&&!tempo)tempo=Math.round(6e7/(u[p]*65536+u[p+1]*256+u[p+2]));if(ty===88&&!T){T=u[p]*4/2**u[p+1];comp=u[p+1]===3&&u[p]>=6&&u[p]%3===0}p+=l}else if(st===240||st===247){const l=vl();p+=l}
    else{const hi=st>>4,ch=st&15,a=u[p++],v=hi===12||hi===13?0:u[p++];if(ch===9)continue;const key=ch*128+a;
     if(hi===9&&v)(on[key]=on[key]||[]).push(tick);else if((hi===8||hi===9)&&on[key]&&on[key].length){const s=on[key].shift();out.push({m:a,k,b:s/div,d:(tick-s)/div})}}}
   p=end}
- if(!out.length)throw 0;return{out,bpm:tempo||100,T:Number.isInteger(T)&&T>1?T:4}}
+ if(!out.length)throw 0;return{out,bpm:tempo||100,T:Number.isInteger(T)&&T>1?T:4,comp:comp&&Number.isInteger(T)}}
 function fingering(list,h){const dir=h==='R'?1:-1,ev=[];list.sort((a,b)=>a.b-b.b||(b.m-a.m)*dir).forEach(n=>{const e=ev.at(-1);e&&e[0].b===n.b?e.push(n):ev.push([n])});
  let cur=[0,1,2,3,4].map(i=>({c:ev[0]&&ev[0][0].m%12===0&&i===0?0:.3,path:[i+1]}));
  for(let i=1;i<ev.length;i++){const d=(ev[i][0].m-ev[i-1][0].m)*dir,black=isBlack(ev[i][0].m);
@@ -113,11 +113,11 @@ function fingering(list,h){const dir=h==='R'?1:-1,ev=[];list.sort((a,b)=>a.b-b.b
     if(!d)c=df?1.5:0;else if(Math.sign(d)!==Math.sign(df))c=(d>0?f===1&&g>1:g===1&&f>1)&&Math.abs(d)<=4?2:8+Math.abs(d)/2;
     if(black&&(f===1||f===5))c+=1.5;return{c:o.c+c,path:[...o.path,f]}}).reduce((a,b)=>b.c<a.c?b:a))}
  const best=cur.reduce((a,b)=>b.c<a.c?b:a);ev.forEach((e,i)=>{const f=best.path[i];e[0].f=f;let prev=f;e.slice(1).forEach(n=>{prev=Math.max(1,Math.min(prev-1,f-Math.round(Math.abs(n.m-e[0].m)/2)));n.f=prev})})}
-function toSong(buf,name){const{out,T,bpm}=parseMidi(buf),q=x=>Math.round(x*4)/4,first=Math.min(...out.map(n=>n.b)),off=Math.floor(first/T)*T;
+function toSong(buf,name){const{out,T,bpm,comp}=parseMidi(buf),q=x=>Math.round(x*4)/4,first=Math.min(...out.map(n=>n.b)),off=Math.floor(first/T)*T;
  const tr=[...new Set(out.map(n=>n.k))],avg=k=>{const a=out.filter(n=>n.k===k);return a.reduce((x,n)=>x+n.m,0)/a.length};tr.sort((a,b)=>avg(b)-avg(a));
  const seen=new Set(),notes=[];out.sort((a,b)=>a.b-b.b).forEach(n=>{const h=tr.length>1?(n.k===tr[0]?'R':'L'):(n.m>=60?'R':'L'),b=q(n.b-off),key=b+'_'+n.m;if(!seen.has(key)){seen.add(key);notes.push({m:n.m,b,d:Math.max(.25,q(n.d)),h,f:1})}});
  ['R','L'].forEach(h=>fingering(notes.filter(n=>n.h===h),h));
- return{id:'imp'+Date.now(),n:name.replace(/\.midi?$/i,'').replace(/[<>&]/g,''),s:'Importé · doigté proposé automatiquement',t:T,bpm,notes}}
+ return{id:'imp'+Date.now(),n:name.replace(/\.midi?$/i,'').replace(/[<>&]/g,''),s:'Importé · doigté proposé automatiquement',t:T,c:comp,bpm,notes}}
 let imported=[];try{imported=JSON.parse(localStorage.getItem('piano_imp'))||[]}catch(e){}
 SONGS.push(...imported);
 const keep=()=>{try{localStorage.setItem('piano_imp',JSON.stringify(imported));return true}catch(e){return false}};
@@ -159,7 +159,7 @@ function load(m){if(m in bufs)return;bufs[m]=null;fetch(`https://raw.githubuserc
 function tone(m,dur=.8){if(!demo&&!$('snd').classList.contains('on'))return;audio();const n=ac.currentTime,g=ac.createGain();g.connect(ac.destination);g.gain.setValueAtTime(.9,n);g.gain.setTargetAtTime(0,n+dur,.08);
  if(bufs[m]){const o=ac.createBufferSource();o.buffer=bufs[m];o.connect(g);o.start();o.stop(n+dur+.5);return}
  load(m);[1,2,3,4].forEach(h=>{const o=ac.createOscillator(),v=ac.createGain();o.frequency.value=h*440*2**((m-69)/12);v.gain.setValueAtTime(.2/h**1.5,n);v.gain.exponentialRampToValueAtTime(.001,n+4/h);o.connect(v).connect(g);o.start();o.stop(n+dur+.5)})}
-function click(strong){const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.frequency.value=strong?1600:1000;g.gain.setValueAtTime(.25,n);g.gain.exponentialRampToValueAtTime(.001,n+.05);o.connect(g).connect(ac.destination);o.start();o.stop(n+.06)}
+function click(strong){const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.frequency.value=strong===2?1300:strong?1600:1000;g.gain.setValueAtTime(.25,n);g.gain.exponentialRampToValueAtTime(.001,n+.05);o.connect(g).connect(ac.destination);o.start();o.stop(n+.06)}
 const audio=()=>{ac=ac||new AudioContext();ac.resume()};
 const held=new Set(),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let combo=0,shown=-1,editing=false,drawn=[],hits=[],word={a:0};
 function release(m){held.delete(m);if(!running||demo)return;const n=notes.find(n=>n.hit&&n.m===m&&mine(n)&&(n.b+n.d-t)*60/bpm()>1&&t>=n.b-.4);if(n)n.short=true,wrong[n.m]=performance.now()+700,word={a:1.8,t:'Relâché trop tôt · mesure '+(Math.floor(n.b/T)+1),c:'#ff9f1c'},errs[Math.floor(n.b/T)]=1,cells()}
@@ -207,7 +207,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;requestAn
  if(running){if(!demo&&$('wait').classList.contains('on'))waited=true;let nt=t+dt*bpm()/60;const wait=notes.filter(n=>!n.done&&mine(n));if(wait.length&&$('wait').classList.contains('on'))nt=Math.min(nt,...wait.map(n=>n.b));t=nt;
   if($('wait').classList.contains('on'))wait.forEach(n=>{if(t>=n.b){n.wait+=dt;if(n.wait>.6&&!errs[Math.floor(n.b/T)]){errs[Math.floor(n.b/T)]=1;cells()}}});
   wait.forEach(n=>{if(t>n.b+.35){n.done=true;missed++;combo=0;word={a:1,t:'Trop tard',c:'#4de1ff'};errs[Math.floor(n.b/T)]=1;cells()}});
-  const bt=Math.floor(t);if(bt!==beat){beat=bt;if(t<from()||$('metro').classList.contains('on'))click(((bt%T)+T)%T===0)}
+  const sub=S.c?2:1,bt=Math.floor(t*sub);if(bt!==beat){beat=bt;const pos=((bt%(T*sub))+T*sub)%(T*sub);if(t<from()||$('metro').classList.contains('on'))click(pos===0?true:S.c&&pos%3===0?2:false)}
   notes.forEach(n=>{if(!n.done&&!mine(n)&&t>=n.b){n.done=true;if(demo&&hand!=='B'&&n.h!==hand)return;flash[n.m]=now+250;tone(n.m,n.d*60/bpm())}});
   if(t>=to()||(!notes.some(n=>!n.done)&&t>=to()-.1))finish()}
  const cur=Math.max(0,Math.floor(t/T)),box=$('cells'),cell=box.children[cur];if(running&&cell&&cur!==shown){shown=cur;box.scrollTo({left:cell.offsetLeft-box.offsetLeft-box.clientWidth/3,behavior:'smooth'})}
